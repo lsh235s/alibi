@@ -28,9 +28,9 @@ export const ANNIVERSARY: Episode = {
       evidence: 2,
       next: 'receipt',
       answers: [
-        { text: 'My brother uses my account.', quality: 'great', reply: 'He does lose a lot.', to: ['receipt', 'friend'] },
+        { text: 'My brother played instead.', quality: 'great', reply: 'He does lose a lot.', to: ['receipt', 'friend'] },
         { text: 'I was multitasking.', quality: 'ok', reply: 'So NOT working.', clash: 'work', to: 'receipt' },
-        { text: 'Must be a bug. Blame the devs.', quality: 'blame', reply: 'The devs. Sure.', sets: 'blame', to: 'friend' },
+        { text: 'Bug. Blame the devs.', quality: 'blame', reply: 'The devs. Sure.', sets: 'blame', to: 'friend' },
         { text: 'One quick match. Or six.', quality: 'terrible', reply: 'SIX.', to: 'headset' },
       ],
     },
@@ -50,7 +50,7 @@ export const ANNIVERSARY: Episode = {
       evidence: 3,
       next: 'headset',
       answers: [
-        { text: 'It was updating. Takes hours.', quality: 'great', reply: 'It does take forever.', to: 'receipt' },
+        { text: 'Updates take forever.', quality: 'great', reply: 'It does take forever.', to: 'receipt' },
         { text: 'I only checked the news.', quality: 'ok', reply: 'On a console.', to: 'headset' },
         { text: 'Your sister was playing.', quality: 'blame', reply: 'She is in another city.', sets: 'blame', to: 'friend' },
         { text: 'I was SO close to ranking up.', quality: 'terrible', reply: 'And I was so close to dessert.', to: 'headset' },
@@ -65,7 +65,7 @@ export const ANNIVERSARY: Episode = {
       answers: [
         { text: 'Wrong address. Not mine.', quality: 'great', reply: 'It does say apartment 3.', to: ['headset', 'cake'] },
         { text: 'A small snack before dinner.', quality: 'ok', reply: 'A whole pizza.', to: 'headset' },
-        { text: 'The delivery guy mixed it up.', quality: 'blame', reply: 'Poor delivery guy.', sets: 'blame', to: 'witness' },
+        { text: 'Delivery guy mixed it up.', quality: 'blame', reply: 'Poor delivery guy.', sets: 'blame', to: 'witness' },
         { text: 'Okay, I had ONE slice.', quality: 'bad', reply: 'At 7:12. At home.', to: 'cake' },
       ],
     },
@@ -76,7 +76,7 @@ export const ANNIVERSARY: Episode = {
       answers: [
         { text: 'Carried boxes. At work.', quality: 'great', reply: 'GG means good... boxes?', to: ['headset', 'cake'] },
         { text: "That's from last week.", quality: 'ok', reply: 'It says 9:41 PM.', to: 'headset' },
-        { text: "He's trying to get me in trouble.", quality: 'blame', reply: 'It is working.', sets: 'blame', to: 'witness' },
+        { text: "He's setting me up.", quality: 'blame', reply: 'It is working.', sets: 'blame', to: 'witness' },
         { text: "He wasn't supposed to text!", quality: 'terrible', reply: 'Supposed to WHAT?', to: 'cake' },
       ],
     },
@@ -85,7 +85,7 @@ export const ANNIVERSARY: Episode = {
       evidence: 5,
       next: 'cake',
       answers: [
-        { text: 'Conference calls. All afternoon.', quality: 'great', reply: 'That explains the hair.', to: ['cake', 'witness'] },
+        { text: 'Work calls all day.', quality: 'great', reply: 'That explains the hair.', to: ['cake', 'witness'] },
         { text: 'I was listening to music.', quality: 'ok', reply: 'With a microphone?', to: 'cake' },
         { text: "It's the new work headset.", quality: 'blame', reply: 'With RGB lights?', sets: 'blame', to: 'witness' },
         { text: "It's my lucky headset...", quality: 'terrible', reply: 'Not tonight it is not.', to: 'cake' },
@@ -101,7 +101,7 @@ export const ANNIVERSARY: Episode = {
         { text: 'That was a documentary.', quality: 'great', reply: 'About... pushing mid.' },
         { text: 'Thin walls. Could be anyone.', quality: 'ok', reply: 'It sounded like you.' },
         { text: 'She yells that herself!', quality: 'blame', reply: 'She is seventy-four.', sets: 'blame' },
-        { text: "We agreed she'd say nothing!", quality: 'terrible', reply: 'You AGREED?' },
+        { text: 'She agreed to stay quiet!', quality: 'terrible', reply: 'You AGREED?' },
       ],
     },
     cake: {
@@ -135,7 +135,7 @@ export const ANNIVERSARY: Episode = {
       answers: [
         { text: "It wasn't like that.", quality: 'great', reply: '...Fine. Maybe not.' },
         { text: 'Maybe a little.', quality: 'bad', reply: 'A LITTLE?' },
-        { text: 'The cat unplugged my alarm!', quality: 'blame', reply: 'We do not have a cat.', sets: 'blame' },
+        { text: 'Cat unplugged my alarm!', quality: 'blame', reply: 'We do not have a cat.', sets: 'blame' },
         { text: "...Yes. I'm so sorry.", quality: 'confess', reply: 'Finally.', sets: 'confess' },
       ],
     },

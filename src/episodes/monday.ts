@@ -15,7 +15,7 @@ export const MONDAY: Episode = {
       evidence: 0,
       next: 'emails',
       answers: [
-        { text: 'The quarterly report. All day.', quality: 'great', reply: 'Good. I need it by noon.', sets: 'report', to: 'status' },
+        { text: 'Quarterly report, all day.', quality: 'great', reply: 'Good. I need it by noon.', sets: 'report', to: 'status' },
         { text: 'Emails, mostly.', quality: 'ok', reply: 'Mostly.', to: 'emails' },
         { text: 'Planning. Mentally.', quality: 'bad', reply: 'Mentally.', to: 'photo' },
         { text: 'The beach— the BRIEF!', quality: 'terrible', reply: 'The WHAT?', to: 'photo' },
@@ -39,8 +39,8 @@ export const MONDAY: Episode = {
       evidence: 1,
       next: 'commits',
       answers: [
-        { text: "They're in drafts. Careful wording.", quality: 'great', reply: 'Careful is good.', to: ['commits', 'vpn'] },
-        { text: 'I was reading them. Thoroughly.', quality: 'ok', reply: 'All eleven of them.', to: 'commits' },
+        { text: 'Carefully worded drafts.', quality: 'great', reply: 'Careful is good.', to: ['commits', 'vpn'] },
+        { text: 'Read them. Very carefully.', quality: 'ok', reply: 'All eleven of them.', to: 'commits' },
         { text: 'The mail server ate them.', quality: 'blame', reply: 'It ate them.', sets: 'blame', to: 'vpn' },
         { text: 'I answered them in my head.', quality: 'bad', reply: 'I cannot read your head.', to: 'sunburn' },
       ],
@@ -63,7 +63,7 @@ export const MONDAY: Episode = {
       evidence: 4,
       next: 'sunburn',
       answers: [
-        { text: 'The rest is local. Big refactor.', quality: 'great', reply: 'Push it today, then.', to: ['sunburn', 'ticket'] },
+        { text: 'Local commits. Big refactor.', quality: 'great', reply: 'Push it today, then.', to: ['sunburn', 'ticket'] },
         { text: 'Quality over quantity.', quality: 'ok', reply: 'One character of quality.', to: 'sunburn' },
         { text: 'CI lost my other pushes.', quality: 'blame', reply: 'CI lost them.', sets: 'blame', to: 'witness' },
         { text: 'It was an important typo.', quality: 'bad', reply: 'It was in a comment.', to: 'ticket' },
@@ -74,7 +74,7 @@ export const MONDAY: Episode = {
       evidence: 6,
       next: 'sunburn',
       answers: [
-        { text: 'I work offline. Fewer distractions.', quality: 'great', reply: 'Offline. All right.', to: ['sunburn', 'ticket'] },
+        { text: 'I work offline. Focusing.', quality: 'great', reply: 'Offline. All right.', to: ['sunburn', 'ticket'] },
         { text: 'It kept disconnecting.', quality: 'ok', reply: 'Once. At 9:04.', to: 'sunburn' },
         { text: 'IT logs are always wrong.', quality: 'blame', reply: 'I will tell them you said so.', sets: 'blame', to: 'witness' },
         { text: 'Three minutes was plenty.', quality: 'terrible', reply: 'For a whole Friday.', to: 'ticket' },
@@ -85,7 +85,7 @@ export const MONDAY: Episode = {
       evidence: 5,
       next: 'ticket',
       answers: [
-        { text: 'I sat by the window. Great light.', quality: 'great', reply: 'Must be some window.', to: ['ticket', 'witness'] },
+        { text: 'Window seat, perfect light.', quality: 'great', reply: 'Must be some window.', to: ['ticket', 'witness'] },
         { text: "It's an allergy.", quality: 'ok', reply: 'To what, Fridays?', to: 'ticket' },
         { text: 'The office heater did that.', quality: 'blame', reply: 'You were not IN the office.', sets: 'blame', to: 'witness' },
         { text: 'SPF 30 is a lie.', quality: 'terrible', reply: 'So is "working from home".', to: 'ticket' },
@@ -98,10 +98,10 @@ export const MONDAY: Episode = {
       evidence: 7,
       next: 'final',
       answers: [
-        { text: 'Dana was there? On a Friday?', quality: 'great', reply: '...Good point. DANA!' },
+        { text: 'Dana too? On Friday?', quality: 'great', reply: '...Good point. DANA!' },
         { text: 'Lots of people look like me.', quality: 'ok', reply: 'In that lanyard?' },
-        { text: 'Then Dana skipped work too!', quality: 'blame', reply: 'She had the day off.', sets: 'blame' },
-        { text: "She promised she wouldn't tell!", quality: 'terrible', reply: 'PROMISED.' },
+        { text: 'Dana skipped work too!', quality: 'blame', reply: 'She had the day off.', sets: 'blame' },
+        { text: 'She promised not to tell!', quality: 'terrible', reply: 'PROMISED.' },
       ],
     },
     ticket: {
