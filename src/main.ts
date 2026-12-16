@@ -1,0 +1,736 @@
+import { Game, Outcome } from './core/game';
+import { ENDINGS, ENDING_ORDER, EndingId, Quality, TOTAL, TUNING } from './core/script';
+import { sfx, unlockAudio, voice } from './audio';
+
+const W = 1280;
+const H = 720;
+const TABLE_Y = 463; // far edge of the table in bg.jpg; everything below is drawn over the coach
+const canvas = document.getElementById('game') as HTMLCanvasElement;
+const ctx = canvas.getContext('2d')!;
+function fit() {
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const s = Math.min(window.innerWidth / W, window.innerHeight / H);
+  canvas.style.width = `${W * s}px`;
+  canvas.style.height = `${H * s}px`;
+  canvas.width = Math.round(W * s * dpr);
+  canvas.height = Math.round(H * s * dpr);
+  ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
+}
+window.addEventListener('resize', fit);
+fit();
+
+// ---------- assets ----------
+type Mood = 'skeptical' | 'suspicious' | 'furious' | 'gotcha' | 'surprised' | 'laughing';
+const NAMES = [
+  'bg.jpg', 'logo.png', 'monitor.png', 'marker.png', 'cup.png',
+  'bubble.png', 'card.png', 'gauge.png', 'plate.png',
+  'coach_skeptical.png', 'coach_suspicious.png', 'coach_furious.png',
+  'coach_gotcha.png', 'coach_surprised.png', 'coach_laughing.png',
+  'evidence_1.png', 'evidence_2.png', 'evidence_3.png', 'evidence_4.png', 'evidence_5.png', 'evidence_6.png', 'evidence_7.png',
+  'end_clean.jpg', 'end_hook.jpg', 'end_probation.jpg', 'end_scapegoat.jpg', 'end_honest.jpg', 'end_busted.jpg',
+];
+const img: Record<string, HTMLImageElement | undefined> = {};
+for (const n of NAMES) {
+  const im = new Image();
+  im.onload = () => (img[n.split('.')[0]] = im);
+  im.src = `assets/${n}`;
+}
+
+// ---------- local save ----------
+interface Save { scores: number[]; endings: EndingId[] }
+const LS_KEY = 'alibi.save.v1';
+let memSave: Save = { scores: [], endings: [] };
+function load(): Save {
+  try {
+    const s = JSON.parse(localStorage.getItem(LS_KEY) || 'null') as Save | null;
+    return s && Array.isArray(s.scores) ? s : memSave;
+  } catch {
+    return memSave;
+  }
+}
+function store(s: Save) {
+  memSave = s;
+  try {
+    localStorage.setItem(LS_KEY, JSON.stringify(s));
+  } catch { /* keep in memory */ }
+}
+
+// ---------- state ----------
+type Screen = 'title' | 'play' | 'ending';
+let screen: Screen = 'title';
+let game: Game | null = null;
+let now = 0;
+let clock = 0;
+let shake = 0;
+let slam = 0; // seconds since the coach hit the table (drives prop bounce)
+let flash = 0;
+let shownSuspicion = TUNING.startSuspicion;
+let lastWedge = -1;
+let lastBeat = 0;
+let beatPulse = 9; // seconds since the last heartbeat (drives the thump)
+let handled = 0;
+let rank = 0;
+let newEnding = false;
+let mood: Mood = 'suspicious';
+let moodT = 1; // seconds since the pose changed (drives the pop-in)
+let lastPhase = '';
+let stamp: { text: string; t: number } | null = null;
+let floater: { text: string; color: string; t: number } | null = null;
+
+const COLORS: Record<Quality, string> = {
+  great: '#4fcf5a',
+  ok: '#ffd23a',
+  blame: '#b58cff',
+  bad: '#ff9a2e',
+  terrible: '#e83a3a',
+  confess: '#d8d2c4',
+};
+const LETTERS = ['A', 'B', 'C', 'D'];
+const INK = '#1a1630';
+const CREAM = '#f6ecd2';
+
+function go(s: Screen) {
+  screen = s;
+  clock = 0;
+}
+function setMood(m: Mood) {
+  if (m !== mood) { mood = m; moodT = 0; }
+}
+function start() {
+  game = new Game((Date.now() ^ (Math.random() * 1e9)) >>> 0);
+  shownSuspicion = game.suspicion;
+  handled = 0;
+  lastWedge = -1;
+  lastPhase = '';
+  floater = null;
+  stamp = null;
+  go('play');
+}
+
+function baseMood(g: Game): Mood {
+  return g.suspicion < 30 ? 'skeptical' : 'suspicious';
+}
+
+function onOutcome(g: Game, o: Outcome) {
+  const sign = o.delta > 0 ? '+' : '';
+  if (!o.wedge) {
+    setMood('gotcha');
+    voice.bad();
+    stamp = { text: 'SILENCE!', t: 0 };
+    floater = { text: `SUSPICION +${o.delta}`, color: COLORS.bad, t: 0 };
+    return;
+  }
+  const q = o.wedge.quality;
+  if (o.burst) stamp = { text: 'BLURTED IT OUT!', t: 0 };
+  if (o.wedge.clash) {
+    setMood('gotcha');
+    voice.awful();
+    shake = 0.5;
+    stamp = { text: 'CONTRADICTION!', t: 0 };
+    floater = { text: `SUSPICION +${o.delta}`, color: COLORS.terrible, t: 0 };
+    return;
+  }
+  if (q === 'great') {
+    setMood(g.round === TOTAL - 1 ? 'laughing' : 'skeptical');
+    voice.good();
+  } else if (q === 'ok') {
+    setMood('skeptical');
+    voice.meh();
+  } else if (q === 'blame' || q === 'confess') {
+    setMood('surprised');
+    voice.meh();
+  } else if (q === 'bad') {
+    setMood('suspicious');
+    voice.bad();
+    shake = 0.2;
+  } else {
+    setMood('furious');
+    voice.awful();
+    shake = 0.55;
+    slam = 0;
+    flash = 0.12;
+    if (!o.burst) stamp = { text: 'SLAM!', t: 0 };
+  }
+  floater = { text: o.delta === 0 ? 'NO CHANGE' : `SUSPICION ${sign}${o.delta}`, color: o.delta < 0 ? COLORS.great : o.delta === 0 ? '#ffffff' : COLORS[q], t: 0 };
+}
+
+// One button: hold to push the words out, let go to say them.
+function down() {
+  unlockAudio();
+  if (screen === 'title') start();
+  else if (screen === 'play') { if (game?.press()) voice.spin(); }
+  else if (screen === 'ending' && clock > 1.4) start();
+}
+function up() {
+  if (screen === 'play' && game?.release()) voice.stop();
+}
+window.addEventListener('keydown', (e) => {
+  if (e.repeat) return;
+  if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); down(); }
+  else if (e.code === 'Escape') go('title');
+});
+window.addEventListener('keyup', (e) => {
+  if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); up(); }
+});
+canvas.addEventListener('pointerdown', (e) => { e.preventDefault(); down(); });
+window.addEventListener('pointerup', up);
+window.addEventListener('pointercancel', up);
+window.addEventListener('blur', up);
+
+// ---------- drawing helpers ----------
+const FONT = `'Segoe UI', 'Helvetica Neue', Arial, sans-serif`;
+function text(s: string, x: number, y: number, size: number, color: string, align: CanvasTextAlign = 'center', weight = 800, italic = false) {
+  ctx.font = `${italic ? 'italic ' : ''}${weight} ${size}px ${FONT}`;
+  ctx.textAlign = align;
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = color;
+  ctx.fillText(s, x, y);
+}
+function outlined(s: string, x: number, y: number, size: number, color: string, align: CanvasTextAlign = 'center') {
+  ctx.font = `italic 900 ${size}px ${FONT}`;
+  ctx.textAlign = align;
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = size * 0.22;
+  ctx.strokeText(s, x, y);
+  ctx.fillStyle = color;
+  ctx.fillText(s, x, y);
+}
+function wrap(s: string, maxW: number, size: number, weight: number, italic: boolean): string[] {
+  ctx.font = `${italic ? 'italic ' : ''}${weight} ${size}px ${FONT}`;
+  const out: string[] = [];
+  let line = '';
+  for (const w of s.split(' ')) {
+    const t = line ? `${line} ${w}` : w;
+    if (ctx.measureText(t).width > maxW && line) { out.push(line); line = w; } else line = t;
+  }
+  if (line) out.push(line);
+  return out;
+}
+/** Wrapped text that shrinks until it fits the given box height. */
+function block(s: string, cx: number, cy: number, maxW: number, maxH: number, size: number, color: string, align: CanvasTextAlign = 'center', weight = 800, italic = false) {
+  let ls = wrap(s, maxW, size, weight, italic);
+  while (ls.length * size * 1.2 > maxH && size > 12) { size -= 2; ls = wrap(s, maxW, size, weight, italic); }
+  const lh = size * 1.2;
+  ls.forEach((l, i) => text(l, cx, cy + (i - (ls.length - 1) / 2) * lh, size, color, align, weight, italic));
+}
+function slice9(im: HTMLImageElement | undefined, x: number, y: number, w: number, h: number, frac = 0.3) {
+  if (!im) {
+    ctx.fillStyle = CREAM;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, 16);
+    ctx.fill();
+    ctx.stroke();
+    return;
+  }
+  const sw = im.width, sh = im.height;
+  const sc = Math.round(Math.min(sw, sh) * frac);
+  const dc = Math.min(sc, Math.floor(Math.min(w, h) / 2.05));
+  const sx = [0, sc, sw - sc], sy = [0, sc, sh - sc];
+  const sws = [sc, sw - 2 * sc, sc], shs = [sc, sh - 2 * sc, sc];
+  const dx = [x, x + dc, x + w - dc], dy = [y, y + dc, y + h - dc];
+  const dws = [dc, w - 2 * dc, dc], dhs = [dc, h - 2 * dc, dc];
+  for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) ctx.drawImage(im, sx[i], sy[j], sws[i], shs[j], dx[i], dy[j], dws[i], dhs[j]);
+}
+const ease = (t: number) => 1 - (1 - Math.min(1, Math.max(0, t))) ** 3;
+
+// ---------- the scene ----------
+// monitor.png is 733x553 with its screen at x 57..676, y 62..365
+const MON = { x: 10, y: 458, k: 336 / 733 };
+const SCREEN = { x: MON.x + 57 * MON.k, y: MON.y + 62 * MON.k, w: 619 * MON.k, h: 303 * MON.k };
+// the vertical "words rising" meter: level 0 at the bottom, 100 at the top
+const METER = { x: 360, y: 394, w: 48, h: 270 };
+const CARDS = { x: 452, y: 398, w: 326, h: 60, gap: 6 };
+
+function drawRoom(suspicion: number) {
+  if (img.bg) ctx.drawImage(img.bg, 0, 0, W, H);
+  else { ctx.fillStyle = '#141230'; ctx.fillRect(0, 0, W, H); }
+  // the lamp gets nervous when Coach does
+  if (suspicion > 70) {
+    const f = Math.max(0, Math.sin(now * 23) * Math.sin(now * 7.3));
+    ctx.fillStyle = `rgba(0,0,0,${f * 0.18})`;
+    ctx.fillRect(0, 0, W, H);
+  }
+}
+
+function drawCoach(zoom: number) {
+  const im = img[`coach_${mood}`];
+  const pop = 0.9 + 0.1 * ease(moodT / 0.18);
+  const breathe = Math.sin(now * 2.2) * 3;
+  const lean = mood === 'suspicious' || mood === 'gotcha' || mood === 'furious' ? 1.08 : mood === 'surprised' ? 0.94 : 1;
+  const h = 470 * zoom * lean * pop;
+  const cx = 800;
+  const bottom = TABLE_Y + 70 + (mood === 'furious' ? Math.sin(now * 40) * 2 : 0);
+  if (im) {
+    const w = (im.width / im.height) * h;
+    ctx.drawImage(im, cx - w / 2, bottom - h + breathe, w, h);
+  } else {
+    ctx.fillStyle = INK;
+    ctx.beginPath();
+    ctx.roundRect(cx - 150, bottom - h * 0.6, 300, h * 0.6, 40);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(cx, bottom - h * 0.72, 70, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawTable() {
+  if (img.bg) {
+    const s = img.bg.height / H;
+    ctx.drawImage(img.bg, 0, TABLE_Y * s, img.bg.width, img.bg.height - TABLE_Y * s, 0, TABLE_Y, W, H - TABLE_Y);
+  } else {
+    ctx.fillStyle = '#7a4a22';
+    ctx.fillRect(0, TABLE_Y, W, H - TABLE_Y);
+  }
+}
+
+function bounce(): number {
+  // props hop when the table is hit
+  return slam < 0.35 ? -Math.sin((slam / 0.35) * Math.PI) * 26 : 0;
+}
+
+function drawProps(evidence: number, t: number) {
+  const hop = bounce();
+  if (img.cup) ctx.drawImage(img.cup, 800, 480 + hop, 90, 120);
+  const ev = evidence ? img[`evidence_${evidence}`] : undefined;
+  if (ev) {
+    const k = ease(t / 0.45);
+    const x = 1076 + (1 - k) * 420, y = 544 + hop * 0.7;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(-0.1 + (1 - k) * 0.5);
+    ctx.shadowColor = 'rgba(0,0,0,0.5)';
+    ctx.shadowBlur = 14;
+    ctx.shadowOffsetY = 6;
+    const w = 226, h = (ev.height / ev.width) * w;
+    ctx.drawImage(ev, -w / 2, -h / 2, w, h);
+    ctx.restore();
+  }
+}
+
+/** Heart monitor: the trace scrolls left, the bright line is "now", spikes to its right are beats still to come. */
+function drawMonitor(g: Game | null) {
+  const hop = bounce() * 0.5;
+  ctx.save();
+  ctx.translate(0, hop);
+  if (img.monitor) ctx.drawImage(img.monitor, MON.x, MON.y, 733 * MON.k, 553 * MON.k);
+  else { ctx.fillStyle = '#0a1410'; ctx.fillRect(SCREEN.x, SCREEN.y, SCREEN.w, SCREEN.h); }
+  const { x, y, w, h } = SCREEN;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x + 4, y + 4, w - 8, h - 8);
+  ctx.clip();
+  // faint grid
+  ctx.strokeStyle = 'rgba(80,255,140,0.10)';
+  ctx.lineWidth = 1;
+  for (let gx = x; gx < x + w; gx += 24) { ctx.beginPath(); ctx.moveTo(gx, y); ctx.lineTo(gx, y + h); ctx.stroke(); }
+  for (let gy = y; gy < y + h; gy += 24) { ctx.beginPath(); ctx.moveTo(x, gy); ctx.lineTo(x + w, gy); ctx.stroke(); }
+  const nowX = x + w * 0.3;
+  const pps = 120; // pixels per second
+  const base = y + h * 0.62;
+  let t0 = now; // free-running on the title screen
+  let beats: number[] = [];
+  let gap = 0.9;
+  if (g) {
+    beats = g.beats;
+    gap = 60 / g.bpm();
+    t0 = g.phase === 'ask' ? g.clock - TUNING.askTime : g.phase === 'spin' ? g.clock : frozenT;
+    if (g.phase === 'spin') frozenT = g.clock;
+  }
+  const spike = (t: number): number => {
+    // distance to the nearest beat; before the first listed beat the heart keeps its rhythm
+    let d = 9;
+    if (beats.length) {
+      for (const b of beats) { const dd = t - b; if (Math.abs(dd) < Math.abs(d)) d = dd; if (b > t + 1) break; }
+      if (t < beats[0]) { const m = ((beats[0] - t) % gap); d = Math.min(m, gap - m) * (m < gap - m ? -1 : 1); }
+    } else { const m = ((t % gap) + gap) % gap; d = m < gap / 2 ? m : m - gap; }
+    const u = d / 0.05;
+    if (u < -1.2 || u > 1.6) return 0;
+    if (u < -0.4) return -0.12 * (1 - Math.abs(u + 0.8) / 0.4); // small dip
+    if (u < 0.4) return 1 - Math.abs(u) / 0.4; // tall spike
+    if (u < 1.0) return -0.35 * (1 - Math.abs(u - 0.7) / 0.3); // rebound
+    return 0;
+  };
+  const hot = g ? Math.max(0, (g.suspicion - 50) / 50) : 0;
+  const color = `rgb(${Math.round(90 + 165 * hot)},${Math.round(255 - 120 * hot)},${Math.round(140 - 80 * hot)})`;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 3;
+  ctx.lineJoin = 'round';
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 8;
+  ctx.beginPath();
+  for (let px = x; px <= x + w; px += 2) {
+    const t = t0 + (px - nowX) / pps;
+    const yy = base - spike(t) * h * 0.46;
+    if (px === x) ctx.moveTo(px, yy); else ctx.lineTo(px, yy);
+  }
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+  // already-played part is dimmed, and the "now" line is bright
+  ctx.fillStyle = 'rgba(5,12,9,0.55)';
+  ctx.fillRect(x, y, nowX - x, h);
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(nowX, y + 6);
+  ctx.lineTo(nowX, y + h - 6);
+  ctx.stroke();
+  if (beatPulse < 0.12) { ctx.fillStyle = `rgba(255,255,255,${0.25 * (1 - beatPulse / 0.12)})`; ctx.fillRect(x, y, w, h); }
+  ctx.restore();
+  if (g) text(`${Math.round(g.bpm())} BPM`, x + w - 10, y + 16, 15, color, 'right', 900, true);
+  ctx.restore();
+}
+let frozenT = 0;
+
+/** The meter the words climb, and the answers each band stands for. */
+function drawCards(g: Game) {
+  const { x, y, w, h } = METER;
+  const yOf = (level: number) => y + h - (level / 100) * h;
+  const live = g.phase === 'spin' || g.phase === 'slide';
+  const under = g.level > 0 || !live ? (live ? g.under().wedge : g.last?.wedge ?? null) : null;
+  // bands
+  ctx.fillStyle = INK;
+  ctx.fillRect(x - 4, y - 4, w + 8, h + 8);
+  g.wedges.forEach((wd, i) => {
+    const top = yOf(wd.start + wd.size), bot = yOf(wd.start);
+    ctx.fillStyle = COLORS[wd.quality];
+    ctx.fillRect(x, top + 1.5, w, bot - top - 3);
+    text(wd.clash ? '!!' : LETTERS[i], x + w / 2, (top + bot) / 2 + 1, Math.min(24, bot - top - 4), INK, 'center', 900, true);
+  });
+  // the part the words have already climbed through lights up
+  const ly = yOf(Math.min(100, g.level));
+  ctx.fillStyle = 'rgba(255,255,255,0.28)';
+  ctx.fillRect(x, ly, w, y + h - ly);
+  if (img.gauge) {
+    // gauge.png (422x91, hollow x 30..390, y 27..63) stood on end as the meter's frame
+    ctx.save();
+    ctx.translate(x + w / 2, y + h / 2);
+    ctx.rotate(-Math.PI / 2);
+    const kx = h / 360, ky = w / 36;
+    ctx.drawImage(img.gauge, -211 * kx, -45.5 * ky, 422 * kx, 91 * ky);
+    ctx.restore();
+  }
+  // level marker
+  if (live) {
+    const kick = beatPulse < 0.15 && g.holding ? 1 - beatPulse / 0.15 : 0;
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 5 + kick * 6;
+    ctx.shadowColor = '#ffffff';
+    ctx.shadowBlur = 10 + kick * 20;
+    ctx.beginPath();
+    ctx.moveTo(x - 12, ly);
+    ctx.lineTo(x + w + 12, ly);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(x + w + 26, ly - 9);
+    ctx.lineTo(x + w + 12, ly);
+    ctx.lineTo(x + w + 26, ly + 9);
+    ctx.closePath();
+    ctx.fill();
+  }
+  // answer cards, top band first, so they read in the same order as the meter
+  const order = [...g.wedges].reverse();
+  order.forEach((wd, row) => {
+    const i = g.wedges.indexOf(wd);
+    const appear = g.phase === 'ask' ? ease((g.clock - 0.35 - row * 0.1) / 0.25) : 1;
+    if (appear <= 0) return;
+    const on = under === wd;
+    const swell = on && live ? 1 + 0.06 * Math.sin(now * 18) + 0.05 : 1;
+    const cx = CARDS.x + (1 - appear) * -40 + (on ? 12 : 0), cy = CARDS.y + row * (CARDS.h + CARDS.gap);
+    ctx.save();
+    ctx.globalAlpha = appear * (g.phase === 'react' && !on ? 0.35 : 1);
+    ctx.translate(cx + CARDS.w / 2, cy + CARDS.h / 2);
+    ctx.scale(swell, swell);
+    ctx.translate(-CARDS.w / 2, -CARDS.h / 2);
+    slice9(img.card, 0, 0, CARDS.w, CARDS.h, 0.32);
+    ctx.fillStyle = COLORS[wd.quality];
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(12, 10, 40, 40, 8);
+    ctx.fill();
+    ctx.stroke();
+    text(wd.clash ? '!!' : LETTERS[i], 32, 31, 24, INK, 'center', 900, true);
+    block(wd.answer.text, 64, 30, CARDS.w - 82, 46, 20, INK, 'left', 800, true);
+    if (on) {
+      ctx.strokeStyle = COLORS[wd.quality];
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.roundRect(-3, -3, CARDS.w + 6, CARDS.h + 6, 10);
+      ctx.stroke();
+    }
+    ctx.restore();
+  });
+  // time left to open your mouth
+  if (g.phase === 'spin' && !g.holding && g.level === 0) {
+    const left = 1 - g.clock / TUNING.answerTime;
+    ctx.fillStyle = INK;
+    ctx.fillRect(CARDS.x, CARDS.y - 16, CARDS.w, 8);
+    ctx.fillStyle = left < 0.3 ? '#ff5a4d' : '#ffffff';
+    ctx.fillRect(CARDS.x, CARDS.y - 16, CARDS.w * left, 8);
+  }
+}
+
+function drawBubble(say: string, t: number) {
+  const k = ease(t / 0.2);
+  ctx.save();
+  ctx.translate(330, 190);
+  ctx.scale(0.85 + 0.15 * k, 0.85 + 0.15 * k);
+  ctx.globalAlpha = k;
+  if (img.bubble) ctx.drawImage(img.bubble, -300, -118, 600, 236);
+  else {
+    ctx.fillStyle = CREAM;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 280, 104, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+  block(say, -22, -8, 400, 130, 36, INK, 'center', 900, true);
+  ctx.restore();
+}
+
+function drawGauge() {
+  // gauge.png is 422x91 with a hollow window at x 30..390, y 27..63
+  const k = 400 / 422, fx = 868, fy = 634;
+  const gx = fx + 30 * k, gy = fy + 27 * k, gw = 360 * k, gh = 36 * k;
+  slice9(img.plate, 706, 652, 166, 48, 0.3);
+  text('SUSPICION', 789, 677, 21, CREAM, 'center', 900, true);
+  const grad = ctx.createLinearGradient(gx, 0, gx + gw, 0);
+  grad.addColorStop(0, COLORS.great);
+  grad.addColorStop(0.45, COLORS.ok);
+  grad.addColorStop(0.75, COLORS.bad);
+  grad.addColorStop(1, '#a3161f');
+  ctx.fillStyle = INK;
+  ctx.fillRect(gx - 4, gy - 3, gw + 8, gh + 6);
+  ctx.fillStyle = grad;
+  ctx.fillRect(gx - 4, gy - 3, gw + 8, gh + 6);
+  // darken the part the marker has not reached yet
+  const mx = gx + (gw * shownSuspicion) / 100;
+  ctx.fillStyle = 'rgba(20,16,40,0.55)';
+  ctx.fillRect(mx, gy - 3, gx + gw + 4 - mx, gh + 6);
+  if (img.gauge) ctx.drawImage(img.gauge, fx, fy, 422 * k, 91 * k);
+  else { ctx.strokeStyle = CREAM; ctx.lineWidth = 5; ctx.strokeRect(gx - 4, gy - 3, gw + 8, gh + 6); }
+  const wob = Math.sin(now * 9) * (shownSuspicion > 70 ? 3 : 0);
+  if (img.marker) ctx.drawImage(img.marker, mx - 31 + wob, gy - 44, 62, 54);
+  else {
+    ctx.fillStyle = '#f2c14e';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(mx, gy + gh / 2, 18, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+}
+
+function drawTopBar(label: string) {
+  if (img.logo) {
+    const w = 190, h = (img.logo.height / img.logo.width) * w;
+    ctx.drawImage(img.logo, 18, 8, w, h);
+  } else outlined('ALIBI', 100, 40, 48, '#ffffff');
+  if (label) {
+    slice9(img.plate, 218, 12, 236, 46, 0.3);
+    text(label, 336, 36, 20, CREAM, 'center', 900, true);
+  }
+}
+
+function drawVignette(suspicion: number) {
+  const g = ctx.createRadialGradient(W / 2, H * 0.45, 260, W / 2, H * 0.5, 760);
+  const red = Math.max(0, (suspicion - 45) / 55);
+  g.addColorStop(0, 'rgba(0,0,0,0)');
+  g.addColorStop(1, `rgba(${Math.round(110 * red)},0,${Math.round(18 * (1 - red))},${0.5 + red * 0.25})`);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+}
+
+function drawStamp() {
+  if (!stamp) return;
+  const k = ease(stamp.t / 0.14);
+  ctx.save();
+  ctx.translate(800, 330);
+  ctx.rotate(-0.12);
+  ctx.scale(2.2 - 1.2 * k, 2.2 - 1.2 * k);
+  ctx.globalAlpha = Math.min(1, k * 1.2) * Math.max(0, 1 - (stamp.t - 1.3) / 0.4);
+  outlined(stamp.text, 0, 0, stamp.text.length > 8 ? 76 : 110, stamp.text === 'SLAM!' ? '#ffd23a' : '#ff4a3d');
+  ctx.restore();
+}
+
+// ---------- screens ----------
+function drawPlay(g: Game) {
+  if (g.phase !== lastPhase) {
+    if (g.phase === 'ask') { setMood(baseMood(g)); stamp = null; }
+    lastPhase = g.phase;
+  }
+  const zoom = g.phase === 'ask' ? 0.96 + 0.04 * ease(g.clock / 0.5) : 1;
+  drawRoom(g.suspicion);
+  drawCoach(zoom);
+  drawTable();
+  drawProps(g.question.evidence, g.phase === 'ask' ? g.clock : 9);
+  drawVignette(g.suspicion);
+  drawMonitor(g);
+  drawCards(g);
+  shownSuspicion += (g.suspicion - shownSuspicion) * 0.12;
+  drawGauge();
+
+  const reacting = g.phase === 'react' && g.last;
+  const say = reacting
+    ? g.last!.wedge
+      ? g.last!.wedge.clash ? "That's NOT what you said before." : g.last!.wedge.answer.reply
+      : 'Nothing to say? Interesting.'
+    : g.question.ask;
+  drawBubble(say, g.phase === 'ask' || g.phase === 'react' ? g.clock : 9);
+  drawTopBar(`QUESTION ${g.round + 1}/${TOTAL}`);
+  drawStamp();
+
+  if (floater) {
+    ctx.globalAlpha = Math.max(0, 1 - (floater.t - 1.2) / 0.6);
+    outlined(floater.text, 1066, 616 - ease(floater.t / 0.3) * 14, 28, floater.color);
+    ctx.globalAlpha = 1;
+  }
+  if (g.phase === 'spin' && g.round < 2) {
+    if (g.holding) outlined('LET GO ON GREEN!', 590, 360, 26, COLORS.great);
+    else if (g.level === 0) outlined('HOLD TO SPEAK...  EACH HEARTBEAT KICKS IT UP', 610, 360, 20, '#ffffff');
+  }
+  if (flash > 0) { ctx.fillStyle = `rgba(255,255,255,${flash * 5})`; ctx.fillRect(0, 0, W, H); }
+}
+
+function drawTitle() {
+  setMood('suspicious');
+  drawRoom(0);
+  drawCoach(1);
+  drawTable();
+  if (img.cup) ctx.drawImage(img.cup, 800, 480, 90, 120);
+  drawVignette(30);
+  drawMonitor(null);
+  if (img.logo) {
+    const w = 440, h = (img.logo.height / img.logo.width) * w;
+    ctx.drawImage(img.logo, 30, 22 + Math.sin(now * 1.5) * 4, w, h);
+  } else outlined('ALIBI', 300, 120, 130, '#ffffff');
+  outlined("Coach's pudding is gone.", 582, 392, 30, CREAM);
+  outlined("You ate it. Don't get caught.", 582, 432, 30, '#ffd23a');
+  const found = load().endings.length;
+  ctx.globalAlpha = 0.8 + Math.sin(now * 5) * 0.2;
+  slice9(img.card, 400, 476, 350, 66, 0.32);
+  text('PRESS SPACE / TAP TO START', 572, 510, 21, INK, 'center', 900, true);
+  ctx.globalAlpha = 1;
+  slice9(img.plate, 400, 556, 350, 44, 0.3);
+  text(`ONE BUTTON  ·  ENDINGS ${found}/${ENDING_ORDER.length}`, 575, 579, 18, CREAM, 'center', 800, true);
+}
+
+function drawEnding(g: Game) {
+  const e = g.ending!;
+  drawRoom(0);
+  drawTable();
+  ctx.fillStyle = 'rgba(10,8,26,0.72)';
+  ctx.fillRect(0, 0, W, H);
+  // the ending illustration, dropped on the table like a photo
+  const k = ease(clock / 0.5);
+  const pic = img[`end_${e.id}`];
+  ctx.save();
+  ctx.translate(340, 318 - (1 - k) * 60);
+  ctx.rotate(-0.035 + (1 - k) * 0.2);
+  ctx.globalAlpha = k;
+  ctx.shadowColor = 'rgba(0,0,0,0.6)';
+  ctx.shadowBlur = 24;
+  ctx.shadowOffsetY = 10;
+  ctx.fillStyle = CREAM;
+  ctx.fillRect(-282, -246, 564, 492);
+  ctx.shadowColor = 'transparent';
+  if (pic) ctx.drawImage(pic, -266, -230, 532, (pic.height / pic.width) * 532);
+  else { ctx.fillStyle = INK; ctx.fillRect(-266, -230, 532, 448); }
+  ctx.restore();
+  ctx.globalAlpha = 1;
+
+  text(newEnding ? 'NEW ENDING!' : 'ENDING', 930, 96, 22, '#ffd23a', 'center', 900, true);
+  outlined(e.title, 930, 158, e.title.length > 13 ? 50 : 66, e.id === 'busted' ? '#ff4a3d' : '#ffffff');
+  block(e.text, 930, 250, 560, 96, 24, CREAM, 'center', 700, true);
+  const shown = Math.round(g.score * ease(clock / 1.0));
+  slice9(img.card, 720, 318, 420, 84, 0.32);
+  text(`SCORE  ${shown}`, 930, 362, 40, INK, 'center', 900, true);
+  const save = load();
+  text(rank ? `RANK #${rank} ON THIS MACHINE   ·   BEST ${save.scores[0]}` : '', 930, 430, 18, CREAM, 'center', 800, true);
+
+  // collection of endings
+  ENDING_ORDER.forEach((id, i) => {
+    const x = 664 + i * 92, y = 470;
+    const have = save.endings.includes(id);
+    const th = img[`end_${id}`];
+    ctx.fillStyle = id === e.id ? '#ffd23a' : CREAM;
+    ctx.fillRect(x - 4, y - 4, 84, 72);
+    if (have && th) ctx.drawImage(th, x, y, 76, 64);
+    else {
+      ctx.fillStyle = INK;
+      ctx.fillRect(x, y, 76, 64);
+      text('?', x + 38, y + 34, 34, '#5b557a', 'center', 900);
+    }
+  });
+  text(`ENDINGS FOUND ${save.endings.length}/${ENDING_ORDER.length}`, 930, 566, 18, '#ffd23a', 'center', 900, true);
+  if (clock > 1.4) {
+    ctx.globalAlpha = 0.8 + Math.sin(now * 5) * 0.2;
+    slice9(img.card, 720, 600, 420, 70, 0.32);
+    text('PRESS SPACE / TAP TO RETRY', 930, 636, 24, INK, 'center', 900, true);
+    ctx.globalAlpha = 1;
+  }
+}
+
+// ---------- loop ----------
+const ENDING_IDLE = 25;
+let last = performance.now();
+function frame(ts: number) {
+  const dt = Math.min(1 / 30, (ts - last) / 1000);
+  last = ts;
+  now += dt;
+  clock += dt;
+  moodT += dt;
+  beatPulse += dt;
+  slam += dt;
+  shake = Math.max(0, shake - dt);
+  flash = Math.max(0, flash - dt);
+  if (floater) { floater.t += dt; if (floater.t > 1.8) floater = null; }
+  if (stamp) { stamp.t += dt; if (stamp.t > 1.7) stamp = null; }
+
+  if (screen === 'play' && game) {
+    game.step(dt);
+    if (game.phase === 'spin') {
+      if (game.beatIndex !== lastBeat) {
+        if (game.beatIndex > lastBeat) { beatPulse = 0; voice.beat(game.holding); if (game.holding) shake = Math.max(shake, 0.08); }
+        lastBeat = game.beatIndex;
+      }
+      const i = game.holding ? game.wedges.indexOf(game.under().wedge) : -1;
+      if (i !== lastWedge) { lastWedge = i; if (i >= 0) voice.spin(); }
+    } else lastBeat = 0;
+    while (handled < game.outcomes.length) onOutcome(game, game.outcomes[handled++]);
+    if (game.phase === 'done') {
+      const s = load();
+      newEnding = !s.endings.includes(game.ending!.id);
+      if (newEnding) s.endings.push(game.ending!.id);
+      s.scores = [...s.scores, game.score].sort((a, b) => b - a).slice(0, 10);
+      rank = s.scores.indexOf(game.score) + 1;
+      store(s);
+      sfx.end(game.ending!.id === 'clean');
+      go('ending');
+    }
+  } else if (screen === 'ending' && clock > ENDING_IDLE) go('title');
+
+  ctx.save();
+  if (shake > 0) ctx.translate((Math.random() - 0.5) * shake * 40, (Math.random() - 0.5) * shake * 40);
+  if (screen === 'title') drawTitle();
+  else if (game && screen === 'play') drawPlay(game);
+  else if (game) drawEnding(game);
+  ctx.restore();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// Hook for the automated screenshot check.
+(window as unknown as Record<string, unknown>).__alibi = {
+  state: () => ({ screen, round: game?.round, phase: game?.phase, level: game?.level, holding: game?.holding, node: game?.node, suspicion: game?.suspicion, ending: game?.ending?.id, score: game?.score }),
+};
