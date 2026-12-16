@@ -2,6 +2,9 @@
 
 A one-button interrogation game for event booths.
 
+**Play in the browser: https://lsh235s.github.io/alibi/**
+(Hold Space, the mouse button or a finger to speak; let go to answer.)
+
 Three cases, one button. Someone wants to know where you were, and you have a
 bad alibi. Each interrogation is five questions out of twelve, and what you say
 decides what is asked next. Your answers are chosen with one button that you hold
@@ -51,6 +54,14 @@ npm run dev      # play at the printed local address
 npm run build    # static site in dist/
 npm run balance  # timing-difficulty simulation (see docs/BALANCE.md)
 ```
+
+## Hackathon materials
+
+- `docs/SUBMISSION.md` — project description, methodology and JetBrains tooling explanation
+- `AI_SHOWCASE.md` — how AI agents in WebStorm and Junie were used
+- `docs/VIDEO_SCRIPT.md` — demo video plan
+
+The site is deployed to GitHub Pages by `.github/workflows/pages.yml` on every push to `main`.
 
 ## Layout
 
