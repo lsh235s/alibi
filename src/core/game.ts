@@ -3,7 +3,8 @@
 // The one button is held and released. While it is held, the words rise in your
 // throat (level 0..100); letting go says whatever answer the level sits in.
 // Every heartbeat kicks the level up a notch, and a nervous heart beats faster.
-import { Answer, DELTA, ENDINGS, Ending, EndingId, FIRST, QUESTIONS, Quality, TOTAL, TUNING, WEDGE } from './script';
+import type { Episode } from '../episodes/episode';
+import { Answer, DELTA, Ending, EndingId, Quality, TOTAL, TUNING, WEDGE } from './script';
 
 export function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
@@ -41,8 +42,8 @@ const BADNESS: Quality[] = ['great', 'ok', 'blame', 'confess', 'bad', 'terrible'
 
 export class Game {
   round = 0; // how many questions have been answered so far
-  node = FIRST; // id of the current question
-  path: string[] = [FIRST];
+  node: string; // id of the current question
+  path: string[];
   phase: Phase = 'ask';
   clock = 0; // seconds in the current phase
   suspicion = TUNING.startSuspicion;
@@ -59,13 +60,15 @@ export class Game {
   ending: Ending | null = null;
   private rnd: () => number;
 
-  constructor(seed: number) {
+  constructor(readonly episode: Episode, seed: number) {
+    this.node = episode.first;
+    this.path = [episode.first];
     this.rnd = mulberry32(seed);
     this.setup();
   }
 
   get question() {
-    return QUESTIONS[this.node];
+    return this.episode.questions[this.node];
   }
 
   /** Heart rate for this question, beats per minute. */
@@ -224,7 +227,7 @@ export class Game {
     else if (this.suspicion <= 50) id = 'hook';
     else if (this.suspicion <= 75) id = 'probation';
     else id = 'busted';
-    this.ending = ENDINGS[id];
+    this.ending = this.episode.endings[id];
     this.score += this.ending.bonus + Math.round((100 - this.suspicion) * 20);
     this.phase = 'done';
     this.clock = 0;

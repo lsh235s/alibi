@@ -1,5 +1,6 @@
 import { Game, Outcome } from './core/game';
-import { ENDINGS, ENDING_ORDER, EndingId, Quality, TOTAL, TUNING } from './core/script';
+import { ENDING_ORDER, EndingId, Quality, TOTAL, TUNING } from './core/script';
+import { EPISODES } from './episodes';
 import { sfx, unlockAudio, voice } from './audio';
 
 const W = 1280;
@@ -97,7 +98,7 @@ function setMood(m: Mood) {
   if (m !== mood) { mood = m; moodT = 0; }
 }
 function start() {
-  game = new Game((Date.now() ^ (Math.random() * 1e9)) >>> 0);
+  game = new Game(EPISODES[0], (Date.now() ^ (Math.random() * 1e9)) >>> 0);
   shownSuspicion = game.suspicion;
   handled = 0;
   lastWedge = -1;

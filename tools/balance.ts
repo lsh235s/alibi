@@ -2,7 +2,8 @@
 // Bots plan a push toward a target answer with human-like timing error;
 // we look at which endings they land on.  Run: npm run balance
 import { Game, mulberry32, Wedge } from '../src/core/game';
-import { ENDING_ORDER, EndingId, QUESTIONS, Quality, TOTAL, TUNING } from '../src/core/script';
+import { ENDING_ORDER, EndingId, Quality, TOTAL, TUNING } from '../src/core/script';
+import { Episode, EPISODES } from '../src/episodes';
 
 interface Skill {
   name: string;
@@ -46,8 +47,8 @@ function windowFor(g: Game, target: Wedge, t0: number, useBeats: boolean): [numb
 
 const REACTION = 0.22; // seconds before an unexpected kick registers
 
-function play(skill: Skill, seed: number) {
-  const g = new Game(seed);
+function play(episode: Episode, skill: Skill, seed: number) {
+  const g = new Game(episode, seed);
   const r = mulberry32(seed ^ 0x5bd1e995);
   let real = 0;
   let round = -1;
@@ -104,36 +105,42 @@ function play(skill: Skill, seed: number) {
 }
 
 const N = Number(process.argv[2] ?? 3000);
-const reach: Record<string, number> = {};
-console.log(`questions per run ${TOTAL} (of ${Object.keys(QUESTIONS).length} written), rise ${TUNING.baseRise}/s, kick ${TUNING.beatKick}, bpm ${TUNING.baseBpm}+`);
-console.log('skill     score p10/p50/p90    secs  susp  hit-great%  burst%   ' + ENDING_ORDER.map((e) => e.padStart(9)).join(''));
-for (const skill of SKILLS) {
-  const scores: number[] = [];
-  const ends: Record<EndingId, number> = { clean: 0, hook: 0, probation: 0, busted: 0, scapegoat: 0, honest: 0 };
-  let secs = 0, susp = 0, great = 0, burst = 0, total = 0;
-  for (let i = 0; i < N; i++) {
-    const { g, real } = play(skill, 77 + i * 104729);
-    scores.push(g.score);
-    ends[g.ending!.id]++;
-    for (const id of g.path) reach[`${skill.name}:${id}`] = (reach[`${skill.name}:${id}`] ?? 0) + 1;
-    secs += real;
-    susp += g.suspicion;
-    for (const o of g.outcomes) {
-      total++;
-      if (o.burst) burst++;
-      else if (o.wedge && o.wedge.quality === 'great') great++;
+
+function simulate(episode: Episode) {
+  const reach: Record<string, number> = {};
+  console.log(`\n=== ${episode.title} (${episode.id}) ===`);
+  console.log(`questions per run ${TOTAL} (of ${Object.keys(episode.questions).length} written), rise ${TUNING.baseRise}/s, kick ${TUNING.beatKick}, bpm ${TUNING.baseBpm}+`);
+  console.log('skill     score p10/p50/p90    secs  susp  hit-great%  burst%   ' + ENDING_ORDER.map((e) => e.padStart(9)).join(''));
+  for (const skill of SKILLS) {
+    const scores: number[] = [];
+    const ends: Record<EndingId, number> = { clean: 0, hook: 0, probation: 0, busted: 0, scapegoat: 0, honest: 0 };
+    let secs = 0, susp = 0, great = 0, burst = 0, total = 0;
+    for (let i = 0; i < N; i++) {
+      const { g, real } = play(episode, skill, 77 + i * 104729);
+      scores.push(g.score);
+      ends[g.ending!.id]++;
+      for (const id of g.path) reach[`${skill.name}:${id}`] = (reach[`${skill.name}:${id}`] ?? 0) + 1;
+      secs += real;
+      susp += g.suspicion;
+      for (const o of g.outcomes) {
+        total++;
+        if (o.burst) burst++;
+        else if (o.wedge && o.wedge.quality === 'great') great++;
+      }
     }
+    scores.sort((a, b) => a - b);
+    const q = (p: number) => String(scores[Math.floor(p * (N - 1))]).padStart(5);
+    console.log(
+      `${skill.name.padEnd(9)} ${q(0.1)}/${q(0.5)}/${q(0.9)}   ${(secs / N).toFixed(1).padStart(5)}  ${(susp / N).toFixed(0).padStart(4)}  ${((100 * great) / total).toFixed(0).padStart(9)}%  ${((100 * burst) / total).toFixed(0).padStart(5)}%   ` +
+      ENDING_ORDER.map((e) => `${((100 * ends[e]) / N).toFixed(1)}%`.padStart(9)).join(''),
+    );
   }
-  scores.sort((a, b) => a - b);
-  const q = (p: number) => String(scores[Math.floor(p * (N - 1))]).padStart(5);
-  console.log(
-    `${skill.name.padEnd(9)} ${q(0.1)}/${q(0.5)}/${q(0.9)}   ${(secs / N).toFixed(1).padStart(5)}  ${(susp / N).toFixed(0).padStart(4)}  ${((100 * great) / total).toFixed(0).padStart(9)}%  ${((100 * burst) / total).toFixed(0).padStart(5)}%   ` +
-    ENDING_ORDER.map((e) => `${((100 * ends[e]) / N).toFixed(1)}%`.padStart(9)).join(''),
-  );
+
+  console.log('\nhow often each question comes up (% of runs)');
+  console.log('question     ' + SKILLS.map((k) => k.name.padStart(9)).join(''));
+  for (const id of Object.keys(episode.questions)) {
+    console.log(id.padEnd(13) + SKILLS.map((k) => `${((100 * (reach[`${k.name}:${id}`] ?? 0)) / N).toFixed(0)}%`.padStart(9)).join(''));
+  }
 }
 
-console.log('\nhow often each question comes up (% of runs)');
-console.log('question     ' + SKILLS.map((k) => k.name.padStart(9)).join(''));
-for (const id of Object.keys(QUESTIONS)) {
-  console.log(id.padEnd(13) + SKILLS.map((k) => `${((100 * (reach[`${k.name}:${id}`] ?? 0)) / N).toFixed(0)}%`.padStart(9)).join(''));
-}
+for (const episode of EPISODES) simulate(episode);

@@ -1,6 +1,4 @@
-// Shape of one episode. Episode 1 (the pudding) still lives in core/script.ts;
-// the two episodes in this folder are written and illustrated but not wired into
-// the game yet. See docs/JUNIE_TASKS.md for the integration steps.
+// Shape of one episode. The list the game offers is in ./index.ts.
 import { Ending, EndingId, Question } from '../core/script';
 
 export interface Episode {
@@ -14,7 +12,6 @@ export interface Episode {
   tableY: number;
   /** Id of the opening question. */
   first: string;
-  /** Number of the evidence photo each question drops on the table is in Question.evidence (0 = none). */
   questions: Record<string, Question>;
   endings: Record<EndingId, Ending>;
 }
