@@ -2,9 +2,11 @@
 
 A one-button interrogation game for event booths.
 
-Coach's pudding vanished at 2 AM. You ate it. He asks five questions out of twelve, and what you say decides what he asks next. Your
-answers are chosen with one button that you hold and release, while your own heartbeat
-keeps knocking your timing off. One run takes under a minute.
+Three cases, one button. Someone wants to know where you were, and you have a
+bad alibi. Each interrogation is five questions out of twelve, and what you say
+decides what is asked next. Your answers are chosen with one button that you hold
+and release, while your own heartbeat keeps knocking your timing off. One run
+takes under a minute.
 
 ## How it plays
 
@@ -19,17 +21,27 @@ keeps knocking your timing off. One run takes under a minute.
   earlier turns red and is marked `!!`.
 - Hold until the meter tops out and the worst answer bursts out of you. Say
   nothing for 7 seconds and Coach takes the silence badly.
-- Six endings, decided by how suspicious Coach is at the end, whether you kept
-  blaming teammates, and whether you confessed. Found endings are kept on the
-  machine, along with the top ten scores.
+- Six endings per episode, decided by how suspicious the interrogator is at the
+  end, whether you kept blaming others, and whether you confessed. Found endings
+  and the top ten scores are kept on the machine for each episode.
+- On the title screen, the arrow keys or a tap on a card pick the episode. The
+  button alone starts the picked one, and after an ending it replays the same
+  episode, so a booth only ever needs the one button.
 
 ## Episodes
 
-1. **Coach's Pudding** — playable.
-2. **Anniversary** — script (`src/episodes/anniversary.ts`) and art (`public/assets/ep2`) ready, not wired in yet.
-3. **Monday Morning** — script (`src/episodes/monday.ts`) and art (`public/assets/ep3`) ready, not wired in yet.
+1. **Coach's Pudding** — Coach's pudding vanished at 2 AM. You ate it. An esports
+   coach grills you in a night kitchen about a light left on, caramel on your
+   keyboard and a spoon with your name on it.
+2. **Anniversary** — Dinner was at seven. You were in ranked. Your partner has
+   your online status, a pizza receipt for one and a neighbor who heard
+   "PUSH MID".
+3. **Monday Morning** — You "worked from home" on Friday. You were on a roller
+   coaster. Your team lead has your VPN log, a one-line commit and your sunburn.
 
-The integration steps are in `docs/JUNIE_TASKS.md`.
+Each episode has the same shape (twelve questions, three closing questions,
+six endings) and the same rules, so they play alike and differ in story and art.
+Episodes 2 and 3 are a little easier than episode 1: see `docs/BALANCE.md`.
 
 ## Run
 
@@ -42,19 +54,25 @@ npm run balance  # timing-difficulty simulation (see docs/BALANCE.md)
 
 ## Layout
 
-- `src/core/script.ts` — questions, answers, endings and every tunable number
+- `src/episodes/` — one file per episode (questions, answers, endings), the
+  `Episode` shape in `episode.ts`, and the list the game offers in `index.ts`
+- `src/core/script.ts` — shared types and every tunable number
 - `src/core/game.ts` — rules only, no rendering (shared with the simulator)
 - `src/main.ts` — canvas rendering, input, screens, local save
 - `src/audio.ts` — synthesized sound effects (no audio files)
-- `tools/balance.ts` — simulator
+- `tools/balance.ts` — simulator, one table per episode
 
 ## Art
 
-Everything in `public/assets` (room, coach expressions, evidence photos, ending
-panels, lie detector and UI frames) was generated with ChatGPT from one approved
-screen mockup and cut into layers. The wolf team mark is invented by the image
-model and stands for no real team. Asset file names are listed at the top of
-`src/main.ts`.
+Everything in `public/assets` (rooms, interrogator expressions, evidence photos,
+ending panels, lie detector and UI frames) was generated with ChatGPT from one
+approved screen mockup and cut into layers. The wolf team mark is invented by the
+image model and stands for no real team.
+
+UI art shared by all episodes is at the top of `public/assets`. Each episode's
+scene art (`bg.jpg`, `coach_*.png`, `evidence_N.png`, `end_*.jpg` and the table
+prop) is in the folder its `assets` field names: the top level for episode 1
+(whose prop is `cup.png`), `ep2/` and `ep3/` for the others (`prop.png`).
 
 ## License
 

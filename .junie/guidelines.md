@@ -13,13 +13,14 @@ answer out and lets go to say it, while a heartbeat keeps kicking the meter up.
 
 ## Layout
 
-- `src/core/script.ts` — episode 1 content (questions, endings) and ALL tunable
-  numbers (`TUNING`, `WEDGE`, `DELTA`). Never hard-code gameplay numbers elsewhere.
+- `src/core/script.ts` — shared types and ALL tunable numbers (`TUNING`,
+  `WEDGE`, `DELTA`). Never hard-code gameplay numbers elsewhere.
 - `src/core/game.ts` — the rules. Pure logic: no DOM, no canvas, no Date. It is
   shared with the balance simulator, so keep it deterministic (seeded `mulberry32`).
 - `src/main.ts` — rendering, input, screens (title, play, ending), local save.
 - `src/audio.ts` — all sound is synthesized with WebAudio. Do not add audio files.
-- `src/episodes/*.ts` — episode data. `episode.ts` defines the `Episode` shape.
+- `src/episodes/*.ts` — episode data (`pudding`, `anniversary`, `monday`).
+  `episode.ts` defines the `Episode` shape, `index.ts` lists them in order.
 - `tools/balance.ts` — bot simulation. Run `npm run balance` after any rule change.
 - `public/assets/` — art. Episode 1 files are at the top level, episodes 2 and 3
   are in `ep2/` and `ep3/` with the same file names.

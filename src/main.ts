@@ -766,7 +766,11 @@ function drawEnding(g: Game) {
   ctx.globalAlpha = 1;
 
   text(newEnding ? 'NEW ENDING!' : 'ENDING', 930, 96, 22, '#ffd23a', 'center', 900, true);
-  outlined(e.title, 930, 158, e.title.length > 13 ? 50 : 66, e.id === 'busted' ? '#ff4a3d' : '#ffffff');
+  // the space right of the photo is about 590px wide; long titles shrink to fit it
+  let ts = e.title.length > 13 ? 50 : 66;
+  ctx.font = `italic 900 ${ts}px ${FONT}`;
+  while (ctx.measureText(e.title).width + ts * 0.22 > 590 && ts > 30) { ts -= 2; ctx.font = `italic 900 ${ts}px ${FONT}`; }
+  outlined(e.title, 930, 158, ts, e.id === 'busted' ? '#ff4a3d' : '#ffffff');
   block(e.text, 930, 250, 560, 96, 24, CREAM, 'center', 700, true);
   const shown = Math.round(g.score * ease(clock / 1.0));
   slice9(img.card, 720, 318, 420, 84, 0.32);
