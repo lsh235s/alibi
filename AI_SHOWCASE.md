@@ -1,11 +1,5 @@
 # AI-Powered Workflow Story: ALIBI
 
-> 한국어 메모: 보너스상(Best AI-Powered Workflow Story)용 초안이에요. 규정상
-> 이 상은 JetBrains IDE, Junie, JetBrains Air를 쓴 경험을 보여줘야 해요.
-> `[SCREENSHOT: ...]` 자리에 WebStorm에서 캡처한 화면을 `docs/img/`에 넣고
-> 링크로 바꿔 주세요. 실제와 다른 부분은 고쳐 주세요. 이 메모 블록은 제출 전에
-> 지우세요.
-
 ALIBI is a one-button interrogation game for event booths. This is how AI tools
 inside WebStorm took it from a single-case prototype to a three-case game.
 
@@ -22,7 +16,7 @@ which rules of the game must never break (one button only, five questions per
 run, the ending screen resets itself, the best answer is never the lowest band),
 and the commands to run after any change.
 
-[SCREENSHOT: .junie/guidelines.md open in WebStorm]
+See [`.junie/guidelines.md`](.junie/guidelines.md) for the full file.
 
 ## Planning the work as small tasks
 
@@ -50,7 +44,9 @@ Highlights:
 - **Stayed inside the rules.** It kept the one-button flow: arrow keys pick a
   case, but the button alone still starts and replays one.
 
-[SCREENSHOT: the AI chat with the task list and the five commits]
+The five commits as WebStorm's Git log shows them, with the later Junie commit and the submission commits on top:
+
+![WebStorm Git log](docs/img/webstorm-git-log.jpg)
 
 ## Junie: tightening the writing
 
@@ -60,16 +56,28 @@ the job to **Junie**: shorten every answer in cases 2 and 3 that needed two line
 keep the meaning and the joke, three to five words like case 1, show a
 before/after list, and commit.
 
-[SCREENSHOT: Junie's plan]
-[SCREENSHOT: Junie's before/after list]
+The request to Junie (written in Korean: "Shorten the answers in episodes 2 and 3
+that shrink to two lines at 18px so they fit on one line. Keep the meaning and
+the joke, three to five words like episode 1. Show me a before/after list and
+commit.") and its summary: it shortened 17 answers.
+
+![Junie task and summary](docs/img/junie-task.jpg)
+
+Junie's before/after list for both episodes:
+
+![Junie before/after list](docs/img/junie-changes.jpg)
+
+Its report: the commit, the checks it ran (`npm run build`, `git diff --check`),
+and a note that it left an unrelated IDE settings change out of the commit:
+
+![Junie result](docs/img/junie-result.jpg)
 
 Examples (before → after):
 
 - "My brother uses my account." → "My brother played instead."
 - "Must be a bug. Blame the devs." → "Bug. Blame the devs."
-
-> 한국어 메모: 위 예시 두 개는 실제 바뀐 문구예요. Junie가 보여준 전후 목록에서
-> 마음에 드는 예시를 두세 개 더 골라 넣으세요.
+- "We agreed she'd say nothing!" → "She agreed to stay quiet!"
+- "They're in drafts. Careful wording." → "Carefully worded drafts."
 
 ## What worked, and what I would do differently
 
