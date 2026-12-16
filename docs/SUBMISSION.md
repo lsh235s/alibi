@@ -1,7 +1,7 @@
 # Devpost submission texts
 
 > 한국어 메모: Devpost 제출 양식에 붙여 넣을 영어 원고예요. 섹션 제목 옆 괄호가
-> 양식의 어느 칸인지 알려 줘요. `PLAY_URL`, `VIDEO_URL`은 배포와 영상 업로드 후
+> 양식의 어느 칸인지 알려 줘요. `VIDEO_URL`은 영상을 유튜브에 올린 뒤
 > 실제 주소로 바꿔 주세요. 사실과 다른 내용이 있으면 고쳐서 쓰세요.
 
 ---
@@ -21,7 +21,7 @@ Category 3: Event Mini Game
 
 ## Links
 
-- Play in the browser: PLAY_URL
+- Play in the browser: https://lsh235s.github.io/alibi/
 - Source code (MIT): https://github.com/lsh235s/alibi
 - Demo video: VIDEO_URL
 
@@ -177,7 +177,7 @@ mashing loses, reading the heartbeat wins.
 
 ## Testing instructions (for judges)
 
-- Open PLAY_URL in a desktop browser (Chrome, Edge or Firefox). No login.
+- Open https://lsh235s.github.io/alibi/ in a desktop browser (Chrome, Edge or Firefox). No login.
 - Press Space or click to start the selected case. Arrow keys or a click choose
   among the three cases.
 - In a question, **hold** Space (or the mouse button) and **let go** when the
