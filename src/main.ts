@@ -45,26 +45,45 @@ for (const ep of EPISODES) {
 }
 
 // ---------- local save ----------
-interface Save { scores: number[]; endings: EndingId[] }
-const LS_KEY = 'alibi.save.v1';
-let memSave: Save = { scores: [], endings: [] };
-function load(): Save {
+/** Top-ten scores and endings found, each keyed by episode id. */
+interface Save { scores: Record<string, number[]>; endings: Record<string, EndingId[]> }
+const LS_KEY = 'alibi.save.v2';
+const LS_KEY_V1 = 'alibi.save.v1'; // one list of each, from before there were episodes
+function readKey(key: string): unknown {
   try {
-    const s = JSON.parse(localStorage.getItem(LS_KEY) || 'null') as Save | null;
-    return s && Array.isArray(s.scores) ? s : memSave;
+    return JSON.parse(localStorage.getItem(key) || 'null');
   } catch {
-    return memSave;
+    return null;
   }
 }
 function store(s: Save) {
-  memSave = s;
+  save = s;
   try {
     localStorage.setItem(LS_KEY, JSON.stringify(s));
   } catch { /* keep in memory */ }
 }
+function load(): Save {
+  const v2 = readKey(LS_KEY) as Partial<Save> | null;
+  if (v2 && typeof v2.scores === 'object' && v2.scores && typeof v2.endings === 'object' && v2.endings) return v2 as Save;
+  // a v1 save holds episode 1's progress: carry it over rather than wiping a booth's high scores
+  const v1 = readKey(LS_KEY_V1) as { scores?: unknown; endings?: unknown } | null;
+  if (v1 && Array.isArray(v1.scores)) {
+    const migrated: Save = { scores: { pudding: v1.scores }, endings: { pudding: Array.isArray(v1.endings) ? v1.endings : [] } };
+    store(migrated);
+    return migrated;
+  }
+  return { scores: {}, endings: {} };
+}
+let save: Save = { scores: {}, endings: {} };
+save = load();
 
+function scoresOf(ep: Episode): number[] {
+  const l = save.scores[ep.id];
+  return Array.isArray(l) ? l : [];
+}
 function endingsFound(ep: Episode): EndingId[] {
-  return ep.id === 'pudding' ? load().endings : [];
+  const l = save.endings[ep.id];
+  return Array.isArray(l) ? l : [];
 }
 
 // ---------- state ----------
@@ -752,13 +771,14 @@ function drawEnding(g: Game) {
   const shown = Math.round(g.score * ease(clock / 1.0));
   slice9(img.card, 720, 318, 420, 84, 0.32);
   text(`SCORE  ${shown}`, 930, 362, 40, INK, 'center', 900, true);
-  const save = load();
-  text(rank ? `RANK #${rank} ON THIS MACHINE   ·   BEST ${save.scores[0]}` : '', 930, 430, 18, CREAM, 'center', 800, true);
+  const best = scoresOf(g.episode)[0] ?? g.score;
+  text(rank ? `RANK #${rank} ON THIS MACHINE   ·   BEST ${best}` : `BEST ON THIS MACHINE  ${best}`, 930, 430, 18, CREAM, 'center', 800, true);
+  const found = endingsFound(g.episode);
 
   // collection of endings
   ENDING_ORDER.forEach((id, i) => {
     const x = 664 + i * 92, y = 470;
-    const have = save.endings.includes(id);
+    const have = found.includes(id);
     const th = art(`end_${id}`);
     ctx.fillStyle = id === e.id ? '#ffd23a' : CREAM;
     ctx.fillRect(x - 4, y - 4, 84, 72);
@@ -769,7 +789,7 @@ function drawEnding(g: Game) {
       text('?', x + 38, y + 34, 34, '#5b557a', 'center', 900);
     }
   });
-  text(`ENDINGS FOUND ${save.endings.length}/${ENDING_ORDER.length}`, 930, 566, 18, '#ffd23a', 'center', 900, true);
+  text(`ENDINGS FOUND ${found.length}/${ENDING_ORDER.length}`, 930, 566, 18, '#ffd23a', 'center', 900, true);
   if (clock > 1.4) {
     ctx.globalAlpha = 0.8 + Math.sin(now * 5) * 0.2;
     slice9(img.card, 720, 600, 420, 70, 0.32);
@@ -806,12 +826,15 @@ function frame(ts: number) {
     } else lastBeat = 0;
     while (handled < game.outcomes.length) onOutcome(game, game.outcomes[handled++]);
     if (game.phase === 'done') {
-      const s = load();
-      newEnding = !s.endings.includes(game.ending!.id);
-      if (newEnding) s.endings.push(game.ending!.id);
-      s.scores = [...s.scores, game.score].sort((a, b) => b - a).slice(0, 10);
-      rank = s.scores.indexOf(game.score) + 1;
-      store(s);
+      const ep = game.episode;
+      const found = endingsFound(ep);
+      newEnding = !found.includes(game.ending!.id);
+      const scores = [...scoresOf(ep), game.score].sort((a, b) => b - a).slice(0, 10);
+      rank = scores.indexOf(game.score) + 1;
+      store({
+        scores: { ...save.scores, [ep.id]: scores },
+        endings: { ...save.endings, [ep.id]: newEnding ? [...found, game.ending!.id] : found },
+      });
       sfx.end(game.ending!.id === 'clean');
       go('ending');
     }
