@@ -63,6 +63,10 @@ function store(s: Save) {
   } catch { /* keep in memory */ }
 }
 
+function endingsFound(ep: Episode): EndingId[] {
+  return ep.id === 'pudding' ? load().endings : [];
+}
+
 // ---------- state ----------
 type Screen = 'title' | 'play' | 'ending';
 let screen: Screen = 'title';
@@ -171,6 +175,17 @@ function onOutcome(g: Game, o: Outcome) {
   floater = { text: o.delta === 0 ? 'NO CHANGE' : `SUSPICION ${sign}${o.delta}`, color: o.delta < 0 ? COLORS.great : o.delta === 0 ? '#ffffff' : COLORS[q], t: 0 };
 }
 
+/** Change the episode picked on the title screen. Arrows and cards are optional extras: the button alone still plays. */
+function pick(i: number) {
+  const n = EPISODES.length;
+  const next = ((i % n) + n) % n;
+  if (next === selected) return;
+  unlockAudio();
+  selected = next;
+  moodT = 0; // the new interrogator pops in
+  sfx.move();
+}
+
 // One button: hold to push the words out, let go to say them.
 function down() {
   unlockAudio();
@@ -185,11 +200,22 @@ window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
   if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); down(); }
   else if (e.code === 'Escape') go('title');
+  else if (screen === 'title' && e.code === 'ArrowLeft') { e.preventDefault(); pick(selected - 1); }
+  else if (screen === 'title' && e.code === 'ArrowRight') { e.preventDefault(); pick(selected + 1); }
 });
 window.addEventListener('keyup', (e) => {
   if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); up(); }
 });
-canvas.addEventListener('pointerdown', (e) => { e.preventDefault(); down(); });
+canvas.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  if (screen === 'title') {
+    // tapping another episode's card selects it; tapping the selected card (or anywhere else) starts
+    const r = canvas.getBoundingClientRect();
+    const i = episodeCardAt(((e.clientX - r.left) / r.width) * W, ((e.clientY - r.top) / r.height) * H);
+    if (i >= 0 && i !== selected) { pick(i); return; }
+  }
+  down();
+});
 window.addEventListener('pointerup', up);
 window.addEventListener('pointercancel', up);
 window.addEventListener('blur', up);
@@ -309,13 +335,13 @@ function drawTable() {
   }
 }
 
-/** The episode's object on the table, standing where episode 1's cup stood. */
-function drawProp(hop: number) {
+/** The episode's object on the table. By default it stands where episode 1's cup stood. */
+function drawProp(hop: number, cx = 845, standY = episode().tableY + 137, scale = 1) {
   const im = art('prop');
   if (!im) return;
-  const k = Math.min(150 / im.width, 120 / im.height);
+  const k = Math.min(150 / im.width, 120 / im.height) * scale;
   const w = im.width * k, h = im.height * k;
-  ctx.drawImage(im, 845 - w / 2, episode().tableY + 137 - h + hop, w, h);
+  ctx.drawImage(im, cx - w / 2, standY - h + hop, w, h);
 }
 
 function bounce(): number {
@@ -632,27 +658,68 @@ function drawPlay(g: Game) {
   if (flash > 0) { ctx.fillStyle = `rgba(255,255,255,${flash * 5})`; ctx.fillRect(0, 0, W, H); }
 }
 
+// episode cards along the bottom of the title screen, right of the heart monitor
+const EP_CARDS = { x: 372, y: 520, w: 292, h: 182, gap: 10 };
+function episodeCard(i: number) {
+  return { x: EP_CARDS.x + i * (EP_CARDS.w + EP_CARDS.gap), y: EP_CARDS.y, w: EP_CARDS.w, h: EP_CARDS.h };
+}
+function episodeCardAt(px: number, py: number): number {
+  return EPISODES.findIndex((_, i) => {
+    const r = episodeCard(i);
+    return px >= r.x && px < r.x + r.w && py >= r.y - 12 && py < r.y + r.h;
+  });
+}
+
+function drawEpisodeCard(ep: Episode, i: number) {
+  const on = i === selected;
+  const r = episodeCard(i);
+  const y = r.y - (on ? 10 + Math.sin(now * 4) * 2 : 0);
+  const cx = r.x + r.w / 2;
+  ctx.save();
+  slice9(img.card, r.x, y, r.w, r.h, 0.32);
+  let size = 26;
+  ctx.font = `italic 900 ${size}px ${FONT}`;
+  while (ctx.measureText(ep.title).width > r.w - 44 && size > 14) { size -= 2; ctx.font = `italic 900 ${size}px ${FONT}`; }
+  text(ep.title, cx, y + 38, size, INK, 'center', 900, true);
+  block(ep.pitch[0], cx, y + 76, r.w - 48, 40, 16, INK, 'center', 700, true);
+  block(ep.pitch[1], cx, y + 116, r.w - 48, 40, 16, '#a4471a', 'center', 800, true);
+  text(`ENDINGS ${endingsFound(ep).length}/${ENDING_ORDER.length}`, cx, y + 152, 15, '#7a6f8f', 'center', 900, true);
+  if (!on) {
+    // dim the cards that are not picked without letting the table show through
+    ctx.fillStyle = 'rgba(26,22,48,0.35)';
+    ctx.beginPath();
+    ctx.roundRect(r.x + 6, y + 6, r.w - 12, r.h - 12, 12);
+    ctx.fill();
+  }
+  if (on) {
+    ctx.strokeStyle = '#ffd23a';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.roundRect(r.x - 4, y - 4, r.w + 8, r.h + 8, 14);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 function drawTitle() {
   setMood('suspicious');
   drawRoom(0);
   drawCoach(1);
   drawTable();
-  drawProp(0);
+  drawProp(0, 1150, episode().tableY + 52, 0.8); // off to the side: the episode cards cover the usual spot
   drawVignette(30);
   drawMonitor(null);
   if (img.logo) {
     const w = 440, h = (img.logo.height / img.logo.width) * w;
     ctx.drawImage(img.logo, 30, 22 + Math.sin(now * 1.5) * 4, w, h);
   } else outlined('ALIBI', 300, 120, 130, '#ffffff');
-  outlined("Coach's pudding is gone.", 582, 392, 30, CREAM);
-  outlined("You ate it. Don't get caught.", 582, 432, 30, '#ffd23a');
-  const found = load().endings.length;
   ctx.globalAlpha = 0.8 + Math.sin(now * 5) * 0.2;
-  slice9(img.card, 400, 476, 350, 66, 0.32);
-  text('PRESS SPACE / TAP TO START', 572, 510, 21, INK, 'center', 900, true);
+  slice9(img.card, 400, 398, 350, 62, 0.32);
+  text('PRESS SPACE / TAP TO START', 575, 430, 21, INK, 'center', 900, true);
   ctx.globalAlpha = 1;
-  slice9(img.plate, 400, 556, 350, 44, 0.3);
-  text(`ONE BUTTON  ·  ENDINGS ${found}/${ENDING_ORDER.length}`, 575, 579, 18, CREAM, 'center', 800, true);
+  slice9(img.plate, 392, 466, 366, 40, 0.3);
+  text('\u25c0 \u25b6  PICK A CASE', 575, 487, 17, CREAM, 'center', 800, true);
+  EPISODES.forEach(drawEpisodeCard);
 }
 
 function drawEnding(g: Game) {
