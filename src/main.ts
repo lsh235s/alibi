@@ -1,11 +1,10 @@
 import { Game, Outcome } from './core/game';
 import { ENDING_ORDER, EndingId, Quality, TOTAL, TUNING } from './core/script';
-import { EPISODES } from './episodes';
+import { Episode, EPISODES } from './episodes';
 import { sfx, unlockAudio, voice } from './audio';
 
 const W = 1280;
 const H = 720;
-const TABLE_Y = 463; // far edge of the table in bg.jpg; everything below is drawn over the coach
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const ctx = canvas.getContext('2d')!;
 function fit() {
@@ -22,19 +21,27 @@ fit();
 
 // ---------- assets ----------
 type Mood = 'skeptical' | 'suspicious' | 'furious' | 'gotcha' | 'surprised' | 'laughing';
-const NAMES = [
-  'bg.jpg', 'logo.png', 'monitor.png', 'marker.png', 'cup.png',
-  'bubble.png', 'card.png', 'gauge.png', 'plate.png',
-  'coach_skeptical.png', 'coach_suspicious.png', 'coach_furious.png',
-  'coach_gotcha.png', 'coach_surprised.png', 'coach_laughing.png',
-  'evidence_1.png', 'evidence_2.png', 'evidence_3.png', 'evidence_4.png', 'evidence_5.png', 'evidence_6.png', 'evidence_7.png',
-  'end_clean.jpg', 'end_hook.jpg', 'end_probation.jpg', 'end_scapegoat.jpg', 'end_honest.jpg', 'end_busted.jpg',
-];
-const img: Record<string, HTMLImageElement | undefined> = {};
-for (const n of NAMES) {
+const MOODS: Mood[] = ['skeptical', 'suspicious', 'furious', 'gotcha', 'surprised', 'laughing'];
+type Images = Record<string, HTMLImageElement | undefined>;
+// An image that fails to load simply stays undefined; every draw call has a plain-shape fallback.
+function loadInto(into: Images, key: string, src: string) {
   const im = new Image();
-  im.onload = () => (img[n.split('.')[0]] = im);
-  im.src = `assets/${n}`;
+  im.onload = () => (into[key] = im);
+  im.src = src;
+}
+// UI art is shared by every episode and sits at the top of public/assets.
+const img: Images = {};
+for (const n of ['logo.png', 'monitor.png', 'marker.png', 'bubble.png', 'card.png', 'gauge.png', 'plate.png']) loadInto(img, n.split('.')[0], `assets/${n}`);
+// Scene art comes from each episode's folder. All episodes load up front so switching is instant.
+const scenes: Record<string, Images> = {};
+for (const ep of EPISODES) {
+  const dir = ep.assets ? `assets/${ep.assets}/` : 'assets/';
+  const into: Images = (scenes[ep.id] = {});
+  const evidence = [...new Set(Object.values(ep.questions).map((q) => q.evidence).filter((n) => n > 0))];
+  const names = ['bg.jpg', ...MOODS.map((m) => `coach_${m}.png`), ...evidence.map((n) => `evidence_${n}.png`), ...ENDING_ORDER.map((id) => `end_${id}.jpg`)];
+  for (const n of names) loadInto(into, n.split('.')[0], dir + n);
+  // episode 1 predates the episode folders and calls its table prop cup.png
+  loadInto(into, 'prop', dir + (ep.assets ? 'prop.png' : 'cup.png'));
 }
 
 // ---------- local save ----------
@@ -60,6 +67,7 @@ function store(s: Save) {
 type Screen = 'title' | 'play' | 'ending';
 let screen: Screen = 'title';
 let game: Game | null = null;
+let selected = 0; // index into EPISODES picked on the title screen
 let now = 0;
 let clock = 0;
 let shake = 0;
@@ -90,6 +98,14 @@ const LETTERS = ['A', 'B', 'C', 'D'];
 const INK = '#1a1630';
 const CREAM = '#f6ecd2';
 
+/** The episode on screen: the one being played, or the one picked on the title. */
+function episode(): Episode {
+  return screen !== 'title' && game ? game.episode : EPISODES[selected];
+}
+function art(name: string) {
+  return scenes[episode().id][name];
+}
+
 function go(s: Screen) {
   screen = s;
   clock = 0;
@@ -98,7 +114,7 @@ function setMood(m: Mood) {
   if (m !== mood) { mood = m; moodT = 0; }
 }
 function start() {
-  game = new Game(EPISODES[0], (Date.now() ^ (Math.random() * 1e9)) >>> 0);
+  game = new Game(EPISODES[selected], (Date.now() ^ (Math.random() * 1e9)) >>> 0);
   shownSuspicion = game.suspicion;
   handled = 0;
   lastWedge = -1;
@@ -247,7 +263,8 @@ const METER = { x: 360, y: 394, w: 48, h: 270 };
 const CARDS = { x: 452, y: 398, w: 326, h: 60, gap: 6 };
 
 function drawRoom(suspicion: number) {
-  if (img.bg) ctx.drawImage(img.bg, 0, 0, W, H);
+  const bg = art('bg');
+  if (bg) ctx.drawImage(bg, 0, 0, W, H);
   else { ctx.fillStyle = '#141230'; ctx.fillRect(0, 0, W, H); }
   // the lamp gets nervous when Coach does
   if (suspicion > 70) {
@@ -258,13 +275,13 @@ function drawRoom(suspicion: number) {
 }
 
 function drawCoach(zoom: number) {
-  const im = img[`coach_${mood}`];
+  const im = art(`coach_${mood}`);
   const pop = 0.9 + 0.1 * ease(moodT / 0.18);
   const breathe = Math.sin(now * 2.2) * 3;
   const lean = mood === 'suspicious' || mood === 'gotcha' || mood === 'furious' ? 1.08 : mood === 'surprised' ? 0.94 : 1;
   const h = 470 * zoom * lean * pop;
   const cx = 800;
-  const bottom = TABLE_Y + 70 + (mood === 'furious' ? Math.sin(now * 40) * 2 : 0);
+  const bottom = episode().tableY + 70 + (mood === 'furious' ? Math.sin(now * 40) * 2 : 0);
   if (im) {
     const w = (im.width / im.height) * h;
     ctx.drawImage(im, cx - w / 2, bottom - h + breathe, w, h);
@@ -279,14 +296,26 @@ function drawCoach(zoom: number) {
   }
 }
 
+/** The near part of the table, redrawn over the coach. tableY is where it starts in this episode's bg. */
 function drawTable() {
-  if (img.bg) {
-    const s = img.bg.height / H;
-    ctx.drawImage(img.bg, 0, TABLE_Y * s, img.bg.width, img.bg.height - TABLE_Y * s, 0, TABLE_Y, W, H - TABLE_Y);
+  const bg = art('bg');
+  const ty = episode().tableY;
+  if (bg) {
+    const s = bg.height / H;
+    ctx.drawImage(bg, 0, ty * s, bg.width, bg.height - ty * s, 0, ty, W, H - ty);
   } else {
     ctx.fillStyle = '#7a4a22';
-    ctx.fillRect(0, TABLE_Y, W, H - TABLE_Y);
+    ctx.fillRect(0, ty, W, H - ty);
   }
+}
+
+/** The episode's object on the table, standing where episode 1's cup stood. */
+function drawProp(hop: number) {
+  const im = art('prop');
+  if (!im) return;
+  const k = Math.min(150 / im.width, 120 / im.height);
+  const w = im.width * k, h = im.height * k;
+  ctx.drawImage(im, 845 - w / 2, episode().tableY + 137 - h + hop, w, h);
 }
 
 function bounce(): number {
@@ -296,8 +325,8 @@ function bounce(): number {
 
 function drawProps(evidence: number, t: number) {
   const hop = bounce();
-  if (img.cup) ctx.drawImage(img.cup, 800, 480 + hop, 90, 120);
-  const ev = evidence ? img[`evidence_${evidence}`] : undefined;
+  drawProp(hop);
+  const ev = evidence ? art(`evidence_${evidence}`) : undefined;
   if (ev) {
     const k = ease(t / 0.45);
     const x = 1076 + (1 - k) * 420, y = 544 + hop * 0.7;
@@ -608,7 +637,7 @@ function drawTitle() {
   drawRoom(0);
   drawCoach(1);
   drawTable();
-  if (img.cup) ctx.drawImage(img.cup, 800, 480, 90, 120);
+  drawProp(0);
   drawVignette(30);
   drawMonitor(null);
   if (img.logo) {
@@ -634,7 +663,7 @@ function drawEnding(g: Game) {
   ctx.fillRect(0, 0, W, H);
   // the ending illustration, dropped on the table like a photo
   const k = ease(clock / 0.5);
-  const pic = img[`end_${e.id}`];
+  const pic = art(`end_${e.id}`);
   ctx.save();
   ctx.translate(340, 318 - (1 - k) * 60);
   ctx.rotate(-0.035 + (1 - k) * 0.2);
@@ -663,7 +692,7 @@ function drawEnding(g: Game) {
   ENDING_ORDER.forEach((id, i) => {
     const x = 664 + i * 92, y = 470;
     const have = save.endings.includes(id);
-    const th = img[`end_${id}`];
+    const th = art(`end_${id}`);
     ctx.fillStyle = id === e.id ? '#ffd23a' : CREAM;
     ctx.fillRect(x - 4, y - 4, 84, 72);
     if (have && th) ctx.drawImage(th, x, y, 76, 64);
