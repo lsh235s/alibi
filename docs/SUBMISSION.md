@@ -70,10 +70,13 @@ and an ending illustration.
 
 - Controls: Space, Enter, mouse or touch, all the same single button. Arrow keys
   or a tap pick the case on the title screen, but the button alone always works.
-- Resets by itself: the ending screen returns to the title after 25 seconds, and
-  a new run starts from one press.
-- Fully offline: a static site with no network calls and no audio files (all
-  sound is synthesized). It runs from GitHub Pages or straight from a folder.
+- Resets by itself: the ending screen returns to the title after 15 seconds, and
+  a new run starts from one press. Players can also retry the same case or jump
+  straight to another case from the ending screen.
+- Fully offline: a static site with no network calls. Sound effects are
+  synthesized in code; each case has its own background loop that speeds up as
+  suspicion rises (music made with Suno on a paid plan, M mutes it). It runs
+  from GitHub Pages or straight from a folder.
 - Local leaderboard: the top ten scores and found endings are saved on the
   machine for each case, without Wi-Fi.
 - Gamer skill: holding steady timing under pressure, while the game deliberately
@@ -95,6 +98,8 @@ and an ending illustration.
 - **Art:** one approved screen mockup, then each element (room, six interrogator
   expressions, evidence photos, ending panels, UI frames) generated separately
   with ChatGPT in the same style and cut into layers.
+- **Music:** a title theme, one loop per case and two ending stingers, made with
+  Suno (paid plan) and cut into seamless loops; sound effects are synthesized.
 - **JetBrains tools:** development, running, debugging and version control in
   WebStorm, with AI agents in WebStorm's AI chat for the multi-episode work. See
   "Built with JetBrains tools" below.

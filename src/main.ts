@@ -1,7 +1,8 @@
 import { Game, Outcome } from './core/game';
 import { ENDING_ORDER, EndingId, Quality, TOTAL, TUNING } from './core/script';
 import { Episode, EPISODES } from './episodes';
-import { sfx, unlockAudio, voice } from './audio';
+import { musicRate, playMusic, preloadMusic, sfx, stinger, stopMusic, toggleMute, unlockAudio, voice } from './audio';
+import type { Track } from './audio';
 
 const W = 1280;
 const H = 720;
@@ -199,15 +200,21 @@ function pick(i: number) {
   const n = EPISODES.length;
   const next = ((i % n) + n) % n;
   if (next === selected) return;
-  unlockAudio();
+  wakeAudio();
   selected = next;
   moodT = 0; // the new interrogator pops in
   sfx.move();
 }
 
+let audioOn = false;
+function wakeAudio() {
+  unlockAudio();
+  if (!audioOn) { audioOn = true; preloadMusic(); }
+}
+
 // One button: hold to push the words out, let go to say them.
 function down() {
-  unlockAudio();
+  wakeAudio();
   if (screen === 'title') start();
   else if (screen === 'play') { if (game?.press()) voice.spin(); }
   else if (screen === 'ending' && clock > 1.4) start();
@@ -219,6 +226,7 @@ window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
   if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); down(); }
   else if (e.code === 'Escape') go('title');
+  else if (e.code === 'KeyM') { e.preventDefault(); toggleMute(); }
   else if (screen === 'ending' && clock > 1.4 && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) {
     // straight from the result to the next case
     e.preventDefault();
@@ -860,9 +868,19 @@ function frame(ts: number) {
         endings: { ...save.endings, [ep.id]: newEnding ? [...found, game.ending!.id] : found },
       });
       sfx.end(game.ending!.id === 'clean');
+      stopMusic(0.4);
+      stinger(game.ending!.id === 'clean' ? 'win' : 'busted');
       go('ending');
     }
   } else if (screen === 'ending' && clock > ENDING_IDLE) go('title');
+  // background music follows the screen: title theme, then each case's own loop
+  if (audioOn) {
+    if (screen === 'title') playMusic('title');
+    else if (screen === 'play' && game) {
+      playMusic(game.episode.id as Track);
+      musicRate(1 + Math.min(100, game.suspicion) / 100 * 0.06);
+    }
+  }
 
   ctx.save();
   if (shake > 0) ctx.translate((Math.random() - 0.5) * shake * 40, (Math.random() - 0.5) * shake * 40);

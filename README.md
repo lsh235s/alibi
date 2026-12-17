@@ -74,7 +74,7 @@ The site is deployed to GitHub Pages by `.github/workflows/pages.yml` on every p
 - `src/core/script.ts` — shared types and every tunable number
 - `src/core/game.ts` — rules only, no rendering (shared with the simulator)
 - `src/main.ts` — canvas rendering, input, screens, local save
-- `src/audio.ts` — synthesized sound effects (no audio files)
+- `src/audio.ts` — synthesized sound effects, plus the background music player
 - `tools/balance.ts` — simulator, one table per episode
 
 ## Art
@@ -89,6 +89,18 @@ scene art (`bg.jpg`, `coach_*.png`, `evidence_N.png`, `end_*.jpg` and the table
 prop) is in the folder its `assets` field names: the top level for episode 1
 (whose prop is `cup.png`), `ep2/` and `ep3/` for the others (`prop.png`).
 
+## Music
+
+Each screen has its own background loop: a title theme and one loop per case,
+which speeds up slightly as suspicion rises. An ending plays a short stinger
+(a fanfare for a clean getaway, a sad trombone for the rest). Press M to mute
+the music. The tracks in `public/audio` were made with Suno on a Pro plan and
+downloaded from Suno, then trimmed into seamless loops and leveled. Sound
+effects are still synthesized in code.
+
 ## License
 
-MIT
+The code and the art are MIT licensed (see `LICENSE`). The music files in
+`public/audio` are not covered by the MIT license: they were generated with
+Suno under its terms for paid plans and are included only to play with this
+game.
