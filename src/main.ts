@@ -219,6 +219,12 @@ window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
   if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); down(); }
   else if (e.code === 'Escape') go('title');
+  else if (screen === 'ending' && clock > 1.4 && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) {
+    // straight from the result to the next case
+    e.preventDefault();
+    go('title');
+    pick(selected + (e.code === 'ArrowLeft' ? -1 : 1));
+  }
   else if (screen === 'title' && e.code === 'ArrowLeft') { e.preventDefault(); pick(selected - 1); }
   else if (screen === 'title' && e.code === 'ArrowRight') { e.preventDefault(); pick(selected + 1); }
 });
@@ -232,6 +238,10 @@ canvas.addEventListener('pointerdown', (e) => {
     const r = canvas.getBoundingClientRect();
     const i = episodeCardAt(((e.clientX - r.left) / r.width) * W, ((e.clientY - r.top) / r.height) * H);
     if (i >= 0 && i !== selected) { pick(i); return; }
+  }
+  if (screen === 'ending' && clock > 1.4) {
+    const r = canvas.getBoundingClientRect();
+    if (inBtn(CASES_BTN, ((e.clientX - r.left) / r.width) * W, ((e.clientY - r.top) / r.height) * H)) { go('title'); sfx.move(); return; }
   }
   down();
 });
@@ -741,6 +751,11 @@ function drawTitle() {
   EPISODES.forEach(drawEpisodeCard);
 }
 
+const RETRY_BTN = { x: 720, y: 598, w: 200, h: 74 };
+const CASES_BTN = { x: 936, y: 598, w: 210, h: 74 };
+const inBtn = (b: { x: number; y: number; w: number; h: number }, x: number, y: number) =>
+  x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
+
 function drawEnding(g: Game) {
   const e = g.ending!;
   drawRoom(0);
@@ -795,15 +810,20 @@ function drawEnding(g: Game) {
   });
   text(`ENDINGS FOUND ${found.length}/${ENDING_ORDER.length}`, 930, 566, 18, '#ffd23a', 'center', 900, true);
   if (clock > 1.4) {
+    // two buttons: play the same case again, or go back and pick another case
     ctx.globalAlpha = 0.8 + Math.sin(now * 5) * 0.2;
-    slice9(img.card, 720, 600, 420, 70, 0.32);
-    text('PRESS SPACE / TAP TO RETRY', 930, 636, 24, INK, 'center', 900, true);
+    slice9(img.card, RETRY_BTN.x, RETRY_BTN.y, RETRY_BTN.w, RETRY_BTN.h, 0.32);
+    text('\u21bb RETRY', RETRY_BTN.x + RETRY_BTN.w / 2, RETRY_BTN.y + 28, 26, INK, 'center', 900, true);
+    text('SPACE', RETRY_BTN.x + RETRY_BTN.w / 2, RETRY_BTN.y + 54, 15, '#5a4a2c', 'center', 900, true);
     ctx.globalAlpha = 1;
+    slice9(img.card, CASES_BTN.x, CASES_BTN.y, CASES_BTN.w, CASES_BTN.h, 0.32);
+    text('OTHER CASES', CASES_BTN.x + CASES_BTN.w / 2, CASES_BTN.y + 28, 21, INK, 'center', 900, true);
+    text('\u25c0 \u25b6  /  ESC', CASES_BTN.x + CASES_BTN.w / 2, CASES_BTN.y + 54, 15, '#5a4a2c', 'center', 900, true);
   }
 }
 
 // ---------- loop ----------
-const ENDING_IDLE = 25;
+const ENDING_IDLE = 15;
 let last = performance.now();
 function frame(ts: number) {
   const dt = Math.min(1 / 30, (ts - last) / 1000);
