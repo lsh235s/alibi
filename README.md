@@ -5,7 +5,7 @@ A one-button interrogation game for event booths.
 **Play in the browser: https://lsh235s.github.io/alibi/**
 (Hold Space, the mouse button or a finger to speak; let go to answer.)
 
-Demo video: https://youtu.be/_vumIlKnTIA
+Demo video: https://youtu.be/EXRMLklZvc8
 
 Three cases, one button. Someone wants to know where you were, and you have a
 bad alibi. Each interrogation is five questions out of twelve, and what you say

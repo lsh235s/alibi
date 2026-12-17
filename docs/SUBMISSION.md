@@ -22,7 +22,7 @@ Category 3: Event Mini Game
 
 - Play in the browser: https://lsh235s.github.io/alibi/
 - Source code (MIT): https://github.com/lsh235s/alibi
-- Demo video: https://youtu.be/_vumIlKnTIA
+- Demo video: https://youtu.be/EXRMLklZvc8
 
 ---
 
@@ -188,4 +188,5 @@ mashing loses, reading the heartbeat wins.
   white marker is on the green band. Watch the heart monitor: each beat pushes
   the marker up.
 - Touch screens work the same way: hold a finger on the screen and lift it.
+- Sound: music starts with the first key press or tap; press M to mute it.
 - To run locally: `npm install`, then `npm run dev`.
