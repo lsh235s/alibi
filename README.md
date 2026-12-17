@@ -5,6 +5,8 @@ A one-button interrogation game for event booths.
 **Play in the browser: https://lsh235s.github.io/alibi/**
 (Hold Space, the mouse button or a finger to speak; let go to answer.)
 
+Demo video: https://youtu.be/_vumIlKnTIA
+
 Three cases, one button. Someone wants to know where you were, and you have a
 bad alibi. Each interrogation is five questions out of twelve, and what you say
 decides what is asked next. Your answers are chosen with one button that you hold
@@ -29,7 +31,9 @@ takes under a minute.
   and the top ten scores are kept on the machine for each episode.
 - On the title screen, the arrow keys or a tap on a card pick the episode. The
   button alone starts the picked one, and after an ending it replays the same
-  episode, so a booth only ever needs the one button.
+  episode, so a booth only ever needs the one button. The ending screen also
+  has an "Other cases" button (or the arrow keys, or Esc) to go straight to
+  another episode, and it returns to the title by itself after 15 seconds.
 
 ## Episodes
 

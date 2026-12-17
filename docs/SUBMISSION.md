@@ -1,8 +1,7 @@
 # Devpost submission texts
 
 > 한국어 메모: Devpost 제출 양식에 붙여 넣을 영어 원고예요. 섹션 제목 옆 괄호가
-> 양식의 어느 칸인지 알려 줘요. `VIDEO_URL`은 영상을 유튜브에 올린 뒤
-> 실제 주소로 바꿔 주세요. 사실과 다른 내용이 있으면 고쳐서 쓰세요.
+> 양식의 어느 칸인지 알려 줘요. 사실과 다른 내용이 있으면 고쳐서 쓰세요.
 
 ---
 
@@ -23,7 +22,7 @@ Category 3: Event Mini Game
 
 - Play in the browser: https://lsh235s.github.io/alibi/
 - Source code (MIT): https://github.com/lsh235s/alibi
-- Demo video: VIDEO_URL
+- Demo video: https://youtu.be/_vumIlKnTIA
 
 ---
 
